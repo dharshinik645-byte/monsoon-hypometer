@@ -38,6 +38,12 @@ function loadStage(index) {
   currentStageIndex = index;
   // Deep clone stage data so resets are clean
   stage = JSON.parse(JSON.stringify(STAGES[index]));
+  for (const t of stage.tubes) {
+    t.temp = 22.0;
+    t.heating = false;
+    t.boiled = false;
+    t.steam = [];
+  }
   player.x = stage.spawn.x;
   player.y = stage.spawn.y;
   player.vx = 0;
@@ -184,18 +190,17 @@ function updatePlayer(dt) {
 function handleInteractions() {
   if (!input.wasPressed('KeyE')) return;
 
-  // 1. Check Barometric Hypsometer Tubes
+  // 1. Check Barometric Hypsometer Tubes (Boil-driven)
   for (const t of stage.tubes) {
     const box = { x: t.x - 18, y: t.y - 10, w: 56, h: 74 };
     if (rectsOverlap(player, box)) {
-      if (!t.measured) {
-        t.measured = true;
-        showToast(
-          `Measured ${t.name}: ${t.elevation} m (${t.pressure} hPa, ${t.boilingPoint}°C)`,
-          4.0
-        );
+      if (!t.boiled && !t.heating) {
+        t.heating = true;
+        showToast(`Ignited burner on ${t.name} — heating to boiling point...`, 2.8);
+      } else if (t.heating) {
+        showToast(`Boiling ${t.name}: ${t.temp.toFixed(1)}°C...`, 1.8);
       } else {
-        showToast(`${t.name}: ${t.elevation} m (${t.pressure} hPa)`, 2.5);
+        showToast(`${t.name}: ${t.elevation} m (${t.pressure} hPa, ${t.boilingPoint}°C)`, 2.5);
       }
       return;
     }
@@ -221,6 +226,44 @@ function handleInteractions() {
       showToast('Sluice gate opened! Terrace channel is flooding.', 4.0);
     });
     return;
+  }
+}
+
+function updateTubes(dt) {
+  for (const t of stage.tubes) {
+    if (t.heating && !t.boiled) {
+      t.temp = Math.min(t.boilingPoint, t.temp + 30 * dt);
+      if (t.temp >= t.boilingPoint) {
+        t.boiled = true;
+        t.measured = true;
+        t.heating = false;
+        showToast(
+          `Boil reached! ${t.name}: ${t.boilingPoint}°C → ${t.pressure} hPa (${t.elevation} m)`,
+          4.2
+        );
+      }
+    }
+
+    // Spawn steam when hot or boiled
+    if ((t.temp > 60 || t.boiled) && Math.random() < (t.boiled ? 0.25 : 0.45)) {
+      t.steam.push({
+        x: t.x + 10 + (Math.random() - 0.5) * 6,
+        y: t.y - 2,
+        vy: -28 - Math.random() * 18,
+        vx: (Math.random() - 0.5) * 12,
+        alpha: 0.7,
+        r: 3 + Math.random() * 3,
+      });
+    }
+
+    for (let i = t.steam.length - 1; i >= 0; i--) {
+      const s = t.steam[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.r += 4 * dt;
+      s.alpha -= 0.45 * dt;
+      if (s.alpha <= 0) t.steam.splice(i, 1);
+    }
   }
 }
 
@@ -279,6 +322,7 @@ function update(dt) {
 
   updatePlayer(dt);
   handleInteractions();
+  updateTubes(dt);
   updateSluiceWater(dt);
   checkExit();
 }
@@ -449,22 +493,47 @@ function drawStage() {
   ctx.lineWidth = 2;
   ctx.strokeRect(fp.x, fp.y, fp.w, fp.h);
 
-  // Draw Barometric Hypsometer Tubes
+  // Draw Barometric Hypsometer Tubes (Boil-driven)
   for (const t of stage.tubes) {
+    // Burner flame when heating
+    if (t.heating) {
+      const flicker = Math.sin(performance.now() * 0.025) * 2;
+      ctx.fillStyle = '#ff9f1c';
+      ctx.beginPath();
+      ctx.moveTo(t.x + 4, t.y + 66);
+      ctx.lineTo(t.x + 10, t.y + 54 - flicker);
+      ctx.lineTo(t.x + 16, t.y + 66);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.fillStyle = '#2b3b40';
     ctx.fillRect(t.x, t.y, 20, 64);
-    ctx.strokeStyle = t.measured ? '#5eead4' : '#d4a34f';
+    ctx.strokeStyle = t.measured ? '#5eead4' : t.heating ? '#ff9f1c' : '#d4a34f';
     ctx.lineWidth = 2;
     ctx.strokeRect(t.x, t.y, 20, 64);
 
     // Mercury/water column
-    ctx.fillStyle = t.measured ? '#2dd4bf' : '#e07a5f';
+    ctx.fillStyle = t.measured ? '#2dd4bf' : t.heating ? '#f4a261' : '#e07a5f';
     ctx.fillRect(t.x + 6, t.y + 14, 8, 42);
+
+    // Steam particles
+    for (const s of t.steam) {
+      ctx.fillStyle = `rgba(226, 244, 248, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#d8ecee';
     ctx.font = '11px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(t.measured ? `${t.elevation}m` : '[E] Measure', t.x + 10, t.y - 8);
+    const label = t.measured
+      ? `${t.elevation}m (${t.boilingPoint}°C)`
+      : t.heating
+      ? `${t.temp.toFixed(0)}°C...`
+      : '[E] Boil';
+    ctx.fillText(label, t.x + 10, t.y - 8);
   }
 
   // Draw Mechanical Ring Pedestal
