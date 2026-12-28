@@ -454,16 +454,42 @@ function drawStage() {
     }
   }
 
-  // Draw water pool
+  // Draw water pool & animated monsoon runoff
   const pool = stage.sluice.waterPool;
+  const wt = performance.now() * 0.004;
+
+  // Waterfall pouring through opened sluice gate
+  if (stage.sluice.open) {
+    const wfX = stage.sluice.x + 2;
+    const wfTop = stage.sluice.y + 10;
+    const wfBottom = Math.min(pool.y, pool.currentY + 12);
+    if (wfBottom > wfTop) {
+      ctx.fillStyle = 'rgba(110, 208, 232, 0.55)';
+      ctx.fillRect(wfX, wfTop, 18, wfBottom - wfTop);
+      ctx.strokeStyle = 'rgba(210, 246, 255, 0.75)';
+      ctx.lineWidth = 2;
+      for (let wy = wfTop + ((wt * 40) % 16); wy < wfBottom; wy += 16) {
+        ctx.beginPath();
+        ctx.moveTo(wfX + 4, wy);
+        ctx.lineTo(wfX + 4, Math.min(wfBottom, wy + 8));
+        ctx.moveTo(wfX + 12, wy + 4);
+        ctx.lineTo(wfX + 12, Math.min(wfBottom, wy + 12));
+        ctx.stroke();
+      }
+    }
+  }
+
   if (pool.currentY < pool.y) {
     ctx.fillStyle = 'rgba(56, 152, 178, 0.55)';
     ctx.fillRect(pool.x, pool.currentY, pool.w, pool.y - pool.currentY + 20);
-    ctx.strokeStyle = 'rgba(160, 232, 248, 0.75)';
+    ctx.strokeStyle = 'rgba(160, 232, 248, 0.8)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(pool.x, pool.currentY);
-    ctx.lineTo(pool.x + pool.w, pool.currentY);
+    for (let rx = pool.x; rx <= pool.x + pool.w; rx += 12) {
+      const ry = pool.currentY + Math.sin(wt + rx * 0.08) * 2;
+      if (rx === pool.x) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
     ctx.stroke();
   }
 
