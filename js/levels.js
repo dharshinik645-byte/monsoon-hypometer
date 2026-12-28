@@ -164,6 +164,18 @@ const STAGES = [
       targetCode: [0, 5, 0],
       solved: false,
     },
+    runoffHazards: [
+      {
+        x: 215,
+        y: 504,
+        w: 165,
+        h: 26,
+        timer: 0,
+        cycle: 9.0,
+        warnAt: 5.5,
+        surgeAt: 8.0,
+      },
+    ],
     exit: {
       x: 945,
       y: 168,

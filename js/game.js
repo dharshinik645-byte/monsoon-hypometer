@@ -267,6 +267,20 @@ function updateTubes(dt) {
   }
 }
 
+function updateRunoffHazards(dt) {
+  if (!stage.runoffHazards) return;
+  for (const h of stage.runoffHazards) {
+    h.timer = (h.timer + dt) % h.cycle;
+    if (h.timer >= h.surgeAt && rectsOverlap(player, h)) {
+      player.x = stage.spawn.x;
+      player.y = stage.spawn.y;
+      player.vx = 0;
+      player.vy = 0;
+      showToast('Swept by monsoon runoff surge! Climb to higher ground.', 3.0);
+    }
+  }
+}
+
 function updateSluiceWater(dt) {
   if (!stage.sluice.open) return;
   const pool = stage.sluice.waterPool;
@@ -323,6 +337,7 @@ function update(dt) {
   updatePlayer(dt);
   handleInteractions();
   updateTubes(dt);
+  updateRunoffHazards(dt);
   updateSluiceWater(dt);
   checkExit();
 }
@@ -617,6 +632,40 @@ function drawStage() {
   ctx.font = '11px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(ped.solved ? 'Unlocked' : '[E] Ring Lock', ped.x + ped.w / 2, ped.y - 8);
+
+  // Draw Level 2 overflowing monsoon runoff hazards
+  if (stage.runoffHazards) {
+    for (const h of stage.runoffHazards) {
+      const isSurge = h.timer >= h.surgeAt;
+      const isWarn = h.timer >= h.warnAt && !isSurge;
+      const fillRatio = Math.min(1, h.timer / h.surgeAt);
+
+      // Water-level gauge bar
+      ctx.fillStyle = 'rgba(15, 28, 34, 0.8)';
+      ctx.fillRect(h.x, h.y + h.h - 6, h.w, 6);
+      ctx.fillStyle = isSurge ? '#38bdf8' : isWarn ? '#f59e0b' : '#2dd4bf';
+      ctx.fillRect(h.x, h.y + h.h - 6, h.w * fillRatio, 6);
+
+      if (isWarn) {
+        const pulse = 0.35 + 0.35 * Math.sin(performance.now() * 0.015);
+        ctx.fillStyle = `rgba(245, 158, 11, ${pulse})`;
+        ctx.fillRect(h.x, h.y, h.w, h.h - 6);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 11px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚠ RUNOFF SURGE INCOMING', h.x + h.w / 2, h.y - 6);
+      } else if (isSurge) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+        ctx.fillRect(h.x, h.y - 4, h.w, h.h + 4);
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y - 4);
+        ctx.lineTo(h.x + h.w, h.y - 4);
+        ctx.stroke();
+      }
+    }
+  }
 
   // Draw Exit Gate
   const ex = stage.exit;
