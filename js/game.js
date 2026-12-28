@@ -194,13 +194,10 @@ function updatePlayer(dt) {
     player.animTime += dt * 2.5;
   }
 
-  // Fell into bottomless pit? Reset to spawn
+  // Fell into bottomless pit
   if (player.y > H + 40) {
-    player.x = stage.spawn.x;
-    player.y = stage.spawn.y;
-    player.vx = 0;
-    player.vy = 0;
-    showToast('Returned to ridge!', 2.0);
+    gameState = 'game_over';
+    statusToast = 'Fell into the monsoon ravine!';
   }
 }
 
@@ -289,11 +286,8 @@ function updateRunoffHazards(dt) {
   for (const h of stage.runoffHazards) {
     h.timer = (h.timer + dt) % h.cycle;
     if (h.timer >= h.surgeAt && rectsOverlap(player, h)) {
-      player.x = stage.spawn.x;
-      player.y = stage.spawn.y;
-      player.vx = 0;
-      player.vy = 0;
-      showToast('Swept by monsoon runoff surge! Climb to higher ground.', 3.0);
+      gameState = 'game_over';
+      statusToast = 'Swept away by critical monsoon runoff overflow!';
     }
   }
 }
@@ -342,6 +336,13 @@ function update(dt) {
   if (gameState === 'victory') {
     if (input.wasPressed('Enter') || input.wasPressed('Space')) {
       loadStage(0);
+    }
+    return;
+  }
+
+  if (gameState === 'game_over') {
+    if (input.wasPressed('Enter') || input.wasPressed('Space')) {
+      loadStage(currentStageIndex);
     }
     return;
   }
@@ -903,6 +904,19 @@ function drawOverlayScreens() {
     ctx.fillStyle = '#d0e6ea';
     ctx.font = '16px Segoe UI, sans-serif';
     ctx.fillText('Both terrace-sluice systems calibrated. Press Enter or Space to play again.', W / 2, H / 2 + 18);
+  } else if (gameState === 'game_over') {
+    ctx.fillStyle = 'rgba(20, 10, 12, 0.86)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 34px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SURVEY FAILED', W / 2, H / 2 - 28);
+    ctx.fillStyle = '#fecaca';
+    ctx.font = '16px Segoe UI, sans-serif';
+    ctx.fillText(statusToast || 'Critical monsoon overflow reached.', W / 2, H / 2 + 8);
+    ctx.fillStyle = '#d0e6ea';
+    ctx.font = '14px Segoe UI, sans-serif';
+    ctx.fillText('Press Enter, Space, or R to restart this stage.', W / 2, H / 2 + 44);
   }
 }
 
