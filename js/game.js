@@ -262,25 +262,80 @@ function update(dt) {
 }
 
 function drawBackground() {
+  const t = performance.now() * 0.001;
+
+  // Rainy monsoon sky gradient
   const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, '#132429');
-  grad.addColorStop(0.55, '#1b3136');
-  grad.addColorStop(1, '#0f1c1f');
+  grad.addColorStop(0, '#182c36');
+  grad.addColorStop(0.45, '#25424f');
+  grad.addColorStop(1, '#122229');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // Distant monsoon hillside silhouettes
-  ctx.fillStyle = '#16282c';
+  // Far misty mountain ridge
+  ctx.fillStyle = '#1d3640';
   ctx.beginPath();
-  ctx.moveTo(0, 320);
-  ctx.lineTo(220, 210);
-  ctx.lineTo(480, 280);
-  ctx.lineTo(760, 175);
-  ctx.lineTo(1120, 290);
+  ctx.moveTo(0, 290);
+  ctx.quadraticCurveTo(180, 175, 360, 235);
+  ctx.quadraticCurveTo(560, 145, 780, 220);
+  ctx.quadraticCurveTo(960, 160, 1120, 240);
   ctx.lineTo(1120, H);
   ctx.lineTo(0, H);
   ctx.closePath();
   ctx.fill();
+
+  // Midground lush hillside
+  ctx.fillStyle = '#1f3b2c';
+  ctx.beginPath();
+  ctx.moveTo(0, 350);
+  ctx.quadraticCurveTo(240, 250, 500, 310);
+  ctx.quadraticCurveTo(790, 235, 1120, 325);
+  ctx.lineTo(1120, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Layered background rice terraces
+  const terraceBands = [
+    { y: 345, h: 36, color: '#2b4f34', water: 'rgba(72, 130, 158, 0.35)' },
+    { y: 381, h: 42, color: '#335d3b', water: 'rgba(78, 142, 170, 0.38)' },
+    { y: 423, h: 48, color: '#3c6b42', water: 'rgba(84, 152, 180, 0.40)' },
+    { y: 471, h: 55, color: '#2f5637', water: 'rgba(66, 124, 150, 0.42)' },
+  ];
+
+  for (let b = 0; b < terraceBands.length; b++) {
+    const band = terraceBands[b];
+    // Earthy bund
+    ctx.fillStyle = '#4e3b28';
+    ctx.fillRect(0, band.y, W, 6);
+
+    // Paddy soil & water
+    ctx.fillStyle = band.color;
+    ctx.fillRect(0, band.y + 6, W, band.h - 6);
+    ctx.fillStyle = band.water;
+    ctx.fillRect(0, band.y + 6, W, band.h - 14);
+
+    // Swaying rice stalks
+    ctx.strokeStyle = '#5c8f58';
+    ctx.lineWidth = 1.4;
+    for (let rx = 18; rx < W; rx += 22) {
+      const sway = Math.sin(t * 1.8 + rx * 0.04 + b) * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(rx, band.y + band.h - 8);
+      ctx.lineTo(rx + sway, band.y + 10);
+      ctx.stroke();
+    }
+  }
+
+  // Drifting monsoon mist
+  ctx.fillStyle = 'rgba(185, 215, 226, 0.07)';
+  for (let i = 0; i < 3; i++) {
+    const mx = ((t * (12 + i * 5) + i * 380) % (W + 400)) - 200;
+    const my = 185 + i * 65;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 210, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawStage() {
@@ -316,21 +371,37 @@ function drawStage() {
     ctx.stroke();
   }
 
-  // Draw platforms
+  // Draw platforms with detailed stone & terrace textures
   for (const p of stage.platforms) {
     if (p.type === 'terrace') {
-      ctx.fillStyle = '#2d4739';
+      // Earthy brown bund + lush green top
+      ctx.fillStyle = '#5a432c';
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = '#4e7a5b';
-      ctx.fillRect(p.x, p.y, p.w, 6);
+      ctx.fillStyle = '#3f6e44';
+      ctx.fillRect(p.x, p.y, p.w, 8);
+      ctx.fillStyle = '#5ea15c';
+      for (let gx = p.x + 8; gx < p.x + p.w - 8; gx += 16) {
+        ctx.fillRect(gx, p.y - 3, 2, 4);
+      }
     } else if (p.type === 'stone') {
-      ctx.fillStyle = '#364347';
+      // Mossy stone wall/floor
+      ctx.fillStyle = '#38464a';
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = '#53656b';
+      ctx.strokeStyle = '#253033';
+      ctx.lineWidth = 1;
+      for (let sx = p.x + 24; sx < p.x + p.w; sx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(sx, p.y);
+        ctx.lineTo(sx, p.y + p.h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#4f7a58';
       ctx.fillRect(p.x, p.y, p.w, 5);
     } else {
-      ctx.fillStyle = '#2a3438';
+      ctx.fillStyle = '#2d393d';
       ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = '#1d2528';
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
     }
   }
 
