@@ -44,17 +44,25 @@ class MechanicalRingPuzzle {
       this.selectedRing = (this.selectedRing + 1) % this.rings;
     }
     if (input.wasPressed('ArrowUp') || input.wasPressed('KeyW')) {
-      this.values[this.selectedRing] = (this.values[this.selectedRing] + 1) % 10;
+      this.rotateRing(this.selectedRing, 1);
       this.feedback = '';
       this.checkSolved(false);
     }
     if (input.wasPressed('ArrowDown') || input.wasPressed('KeyS')) {
-      this.values[this.selectedRing] = (this.values[this.selectedRing] + 9) % 10;
+      this.rotateRing(this.selectedRing, -1);
       this.feedback = '';
       this.checkSolved(false);
     }
     if (input.wasPressed('Enter') || input.wasPressed('Space')) {
       this.checkSolved(true);
+    }
+  }
+
+  rotateRing(index, delta) {
+    this.values[index] = (this.values[index] + delta + 10) % 10;
+    // Coupled gear system in 3-ring mode (Level 2): rotating a ring nudges its neighbor
+    if (this.rings === 3 && index + 1 < this.rings) {
+      this.values[index + 1] = (this.values[index + 1] + delta + 10) % 10;
     }
   }
 
@@ -97,7 +105,8 @@ class MechanicalRingPuzzle {
 
     ctx.fillStyle = '#9ec0c7';
     ctx.font = '14px Segoe UI, sans-serif';
-    ctx.fillText(this.hintText, cx, cy - 136);
+    const coupledNote = this.rings === 3 ? ' (Coupled Gears: Ring 1→2, Ring 2→3)' : '';
+    ctx.fillText(this.hintText + coupledNote, cx, cy - 136);
 
     // Draw concentric brass rings
     const baseRadius = 112;
