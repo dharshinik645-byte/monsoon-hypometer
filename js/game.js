@@ -404,6 +404,36 @@ function drawBackground() {
   }
 }
 
+function drawGear(x, y, radius, teeth, angle, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#241c12';
+  ctx.lineWidth = 1.5;
+
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i * Math.PI) / teeth;
+    const r = i % 2 === 0 ? radius + 4 : radius - 2;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Hub
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.35, 0, Math.PI * 2);
+  ctx.fillStyle = '#1b2629';
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawStage() {
   // Draw vertical shafts
   for (const s of stage.shafts) {
@@ -471,6 +501,15 @@ function drawStage() {
     }
   }
 
+  // Draw interlocking mechanical gears between pedestal and sluice
+  const ped = stage.puzzlePedestal;
+  const gAngle = stage.sluice.open ? performance.now() * 0.0025 : 0;
+  const g1x = ped.x + ped.w + 18;
+  const g1y = ped.y + 24;
+  drawGear(g1x, g1y, 14, 8, gAngle, '#c89b4b');
+  drawGear(g1x + 26, g1y - 10, 11, 6, -gAngle * (8 / 6), '#9e7b3b');
+  drawGear(sl.x - 10, g1y - 16, 13, 7, gAngle * (8 / 7), '#c89b4b');
+
   // Draw sluice gate
   const sl = stage.sluice;
   if (!sl.open) {
@@ -537,7 +576,6 @@ function drawStage() {
   }
 
   // Draw Mechanical Ring Pedestal
-  const ped = stage.puzzlePedestal;
   ctx.fillStyle = '#263438';
   ctx.fillRect(ped.x, ped.y, ped.w, ped.h);
   ctx.strokeStyle = ped.solved ? '#5eead4' : '#ffd166';
