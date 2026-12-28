@@ -746,57 +746,101 @@ function drawPlayer() {
 }
 
 function drawHUD() {
-  // Top bar
-  ctx.fillStyle = 'rgba(11, 20, 23, 0.84)';
-  ctx.fillRect(0, 0, W, 52);
+  // Top bar (compact, non-obstructive)
+  ctx.fillStyle = 'rgba(11, 20, 23, 0.86)';
+  ctx.fillRect(0, 0, W, 56);
   ctx.strokeStyle = '#2b4248';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(0, 52);
-  ctx.lineTo(W, 52);
+  ctx.moveTo(0, 56);
+  ctx.lineTo(W, 56);
   ctx.stroke();
 
+  // 1. Current level & objective
   ctx.fillStyle = '#f0d89e';
-  ctx.font = 'bold 16px Segoe UI, sans-serif';
+  ctx.font = 'bold 15px Segoe UI, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('G0632: MONSOON HYPSOMETER', 18, 22);
+  ctx.fillText(`G0632: MONSOON HYPSOMETER  •  ${stage.name}`, 16, 21);
+
+  const boiledCount = stage.tubes.filter((t) => t.boiled).length;
+  const heatingAny = stage.tubes.some((t) => t.heating);
+  const progressSteps =
+    (boiledCount === 2 ? 1 : 0) + (stage.puzzlePedestal.solved ? 1 : 0);
 
   ctx.fillStyle = '#9ec0c7';
-  ctx.font = '13px Segoe UI, sans-serif';
-  ctx.fillText(stage.name, 18, 42);
+  ctx.font = '12px Segoe UI, sans-serif';
+  const objText =
+    boiledCount < 2
+      ? 'Objective: Boil both barometric tubes to measure Δh'
+      : !stage.puzzlePedestal.solved
+      ? `Objective: Set mechanical rings to Δh (${stage.targetDelta} m)`
+      : 'Objective: Cross the flooded channel to the Exit';
+  ctx.fillText(`${objText}   [Progress: ${progressSteps}/2]`, 16, 42);
 
-  // Elevation readings log on right
+  // 2-6. Right-side telemetry: Elevation, Boil status, Rings, Gears, Runoff
   const t1 = stage.tubes[0];
   const t2 = stage.tubes[1];
   const r1 = t1.measured ? `${t1.elevation}m` : '---';
   const r2 = t2.measured ? `${t2.elevation}m` : '---';
   const delta =
-    t1.measured && t2.measured ? `${Math.abs(t1.elevation - t2.elevation)} m` : '---';
+    t1.measured && t2.measured ? `${Math.abs(t1.elevation - t2.elevation)}m` : '---';
+
+  const boilStatus = heatingAny ? 'BOILING...' : `${boiledCount}/2 BOILED`;
+  const ringStatus = stage.puzzlePedestal.solved
+    ? `RINGS: ${stage.puzzlePedestal.targetCode.join('')}`
+    : 'RINGS: LOCKED';
+  const gearStatus = stage.sluice.open ? 'GEARS: ACTIVE' : 'GEARS: IDLE';
+
+  let runoffStatus = '';
+  if (stage.runoffHazards && stage.runoffHazards.length > 0) {
+    const h = stage.runoffHazards[0];
+    runoffStatus =
+      h.timer >= h.surgeAt
+        ? '  |  RUNOFF: SURGE!'
+        : h.timer >= h.warnAt
+        ? '  |  RUNOFF: WARN'
+        : '  |  RUNOFF: SAFE';
+  }
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#d0e6ea';
-  ctx.font = '13px monospace';
-  ctx.fillText(`Readings: ${r1} | ${r2}   Δh: ${delta}`, W - 18, 22);
+  ctx.font = '12px monospace';
+  ctx.fillText(
+    `Elev: ${r1} / ${r2} (Δh:${delta})  |  ${boilStatus}`,
+    W - 16,
+    21
+  );
 
+  ctx.fillStyle = stage.sluice.open ? '#6ee7b7' : '#9ec0c7';
+  ctx.fillText(`${ringStatus}  |  ${gearStatus}${runoffStatus}`, W - 16, 42);
+
+  // 7. Bottom controls & contextual interaction prompt
+  ctx.fillStyle = 'rgba(11, 20, 23, 0.72)';
+  ctx.fillRect(0, H - 26, W, 26);
   ctx.fillStyle = '#7ea3aa';
   ctx.font = '12px Segoe UI, sans-serif';
-  ctx.fillText('A/D Move • W/S Climb • Space Jump • Shift Dash • E Boil/Ring • R Reset', W - 18, 42);
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    'A/D Move  •  W/S Climb  •  Space Jump  •  Shift Dash  •  E Boil/Ring  •  R Reset',
+    16,
+    H - 9
+  );
 
   // Toast notification
   if (toastTimer > 0 && statusToast) {
     ctx.save();
-    ctx.fillStyle = 'rgba(16, 30, 35, 0.9)';
+    ctx.fillStyle = 'rgba(16, 30, 35, 0.92)';
     ctx.strokeStyle = '#c89b4b';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(W / 2 - 280, 66, 560, 34, 6);
+    ctx.roundRect(W / 2 - 280, 68, 560, 32, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#f4e4bc';
     ctx.font = '13px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(statusToast, W / 2, 88);
+    ctx.fillText(statusToast, W / 2, 89);
     ctx.restore();
   }
 }
