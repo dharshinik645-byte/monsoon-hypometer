@@ -59,6 +59,7 @@ class MechanicalRingPuzzle {
   }
 
   rotateRing(index, delta) {
+    sound.playRingClick();
     this.values[index] = (this.values[index] + delta + 10) % 10;
     // Coupled gear system in 3-ring mode (Level 2): rotating a ring nudges its neighbor
     if (this.rings === 3 && index + 1 < this.rings) {
@@ -69,11 +70,13 @@ class MechanicalRingPuzzle {
   checkSolved(explicitSubmit = false) {
     const match = this.values.every((v, i) => v === this.targetCode[i]);
     if (match) {
+      sound.playPuzzleSuccess();
       this.feedback = 'CALIBRATED — SLUICE UNLOCKED!';
       this.feedbackColor = '#6ee7b7';
       this.active = false;
       if (this.onSolve) this.onSolve();
     } else if (explicitSubmit) {
+      sound.playPuzzleError();
       this.feedback = 'Incorrect configuration — verify Δh from the boiled tubes.';
       this.feedbackColor = '#f87171';
     }

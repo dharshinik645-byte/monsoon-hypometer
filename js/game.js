@@ -1062,6 +1062,9 @@ function drawOverlayScreens() {
   }
 }
 
+window.addEventListener('keydown', () => sound.init(), { once: true });
+window.addEventListener('mousedown', () => sound.init(), { once: true });
+
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
