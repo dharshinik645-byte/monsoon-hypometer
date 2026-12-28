@@ -671,17 +671,54 @@ function drawHUD() {
   }
 }
 
+const nextLevelBtn = { x: W / 2 - 120, y: H / 2 + 48, w: 240, h: 44 };
+
+canvas.addEventListener('click', (e) => {
+  if (gameState !== 'stage_clear') return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+  if (
+    mx >= nextLevelBtn.x &&
+    mx <= nextLevelBtn.x + nextLevelBtn.w &&
+    my >= nextLevelBtn.y &&
+    my <= nextLevelBtn.y + nextLevelBtn.h
+  ) {
+    loadStage(currentStageIndex + 1);
+  }
+});
+
 function drawOverlayScreens() {
   if (gameState === 'stage_clear') {
-    ctx.fillStyle = 'rgba(10, 18, 22, 0.8)';
+    ctx.fillStyle = 'rgba(10, 18, 22, 0.84)';
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#a7f3d0';
     ctx.font = 'bold 32px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('STAGE 1 COMPLETE', W / 2, H / 2 - 20);
+    ctx.fillText('STAGE 1 COMPLETE', W / 2, H / 2 - 42);
+
     ctx.fillStyle = '#d0e6ea';
-    ctx.font = '16px Segoe UI, sans-serif';
-    ctx.fillText('Press Enter or Space to descend to Stage 2: Deep Shaft Cistern', W / 2, H / 2 + 20);
+    ctx.font = '15px Segoe UI, sans-serif';
+    ctx.fillText(
+      `Objective Complete: Measured Δh = ${stage.targetDelta} m & calibrated Upper Terrace Sluice.`,
+      W / 2,
+      H / 2 - 4
+    );
+
+    // Clickable Proceed to Level 2 button
+    ctx.fillStyle = '#2d6a4f';
+    ctx.strokeStyle = '#6ee7b7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(nextLevelBtn.x, nextLevelBtn.y, nextLevelBtn.w, nextLevelBtn.h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px Segoe UI, sans-serif';
+    ctx.fillText('Proceed to Level 2 →', W / 2, nextLevelBtn.y + 28);
   } else if (gameState === 'victory') {
     ctx.fillStyle = 'rgba(10, 18, 22, 0.85)';
     ctx.fillRect(0, 0, W, H);
