@@ -1,0 +1,519 @@
+// Main Game Controller for G0632: Monsoon Hypsometer
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+const input = new InputHandler();
+const rain = new RainSystem(W, H, 150);
+const ringPuzzle = new MechanicalRingPuzzle();
+
+let currentStageIndex = 0;
+let stage = null;
+let gameState = 'playing'; // 'playing' | 'stage_clear' | 'victory'
+let statusToast = '';
+let toastTimer = 0;
+
+const player = {
+  x: 90,
+  y: 150,
+  w: 24,
+  h: 38,
+  vx: 0,
+  vy: 0,
+  onGround: false,
+  onShaft: false,
+  facing: 1,
+};
+
+function showToast(msg, duration = 3.2) {
+  statusToast = msg;
+  toastTimer = duration;
+}
+
+function loadStage(index) {
+  currentStageIndex = index;
+  // Deep clone stage data so resets are clean
+  stage = JSON.parse(JSON.stringify(STAGES[index]));
+  player.x = stage.spawn.x;
+  player.y = stage.spawn.y;
+  player.vx = 0;
+  player.vy = 0;
+  player.onGround = false;
+  player.onShaft = false;
+  gameState = 'playing';
+  ringPuzzle.close();
+  showToast(`${stage.name} — ${stage.subtitle}`, 4.5);
+}
+
+function getAllColliders() {
+  const list = [...stage.platforms];
+  if (!stage.sluice.open) {
+    list.push({
+      x: stage.sluice.x,
+      y: stage.sluice.y,
+      w: stage.sluice.w,
+      h: stage.sluice.h,
+      type: 'sluice',
+    });
+  }
+  if (stage.sluice.open) {
+    const fp = stage.sluice.floatPlatform;
+    list.push({
+      x: fp.x,
+      y: fp.y,
+      w: fp.w,
+      h: fp.h,
+      type: 'float',
+    });
+  }
+  return list;
+}
+
+function updatePlayer(dt) {
+  const speed = 210;
+  const climbSpeed = 165;
+  const gravity = 980;
+  const jumpForce = -410;
+
+  // Check if overlapping any vertical shaft
+  let touchingShaft = null;
+  for (const s of stage.shafts) {
+    if (rectsOverlap(player, s)) {
+      touchingShaft = s;
+      break;
+    }
+  }
+
+  const moveLeft = input.isDown('KeyA') || input.isDown('ArrowLeft');
+  const moveRight = input.isDown('KeyD') || input.isDown('ArrowRight');
+  const moveUp = input.isDown('KeyW') || input.isDown('ArrowUp');
+  const moveDown = input.isDown('KeyS') || input.isDown('ArrowDown');
+
+  if (moveLeft) {
+    player.vx = -speed;
+    player.facing = -1;
+  } else if (moveRight) {
+    player.vx = speed;
+    player.facing = 1;
+  } else {
+    player.vx = 0;
+  }
+
+  if (touchingShaft && (moveUp || moveDown)) {
+    player.onShaft = true;
+  } else if (!touchingShaft) {
+    player.onShaft = false;
+  }
+
+  if (player.onShaft) {
+    player.vy = 0;
+    if (moveUp) player.vy = -climbSpeed;
+    if (moveDown) player.vy = climbSpeed;
+  } else {
+    player.vy += gravity * dt;
+    if ((input.wasPressed('Space') || input.wasPressed('KeyW') || input.wasPressed('ArrowUp')) && player.onGround) {
+      player.vy = jumpForce;
+      player.onGround = false;
+    }
+  }
+
+  const colliders = getAllColliders();
+
+  // Horizontal move & collide
+  player.x += player.vx * dt;
+  if (player.x < 10) player.x = 10;
+  if (player.x + player.w > W - 10) player.x = W - 10 - player.w;
+
+  for (const c of colliders) {
+    if (rectsOverlap(player, c)) {
+      if (player.vx > 0) player.x = c.x - player.w;
+      else if (player.vx < 0) player.x = c.x + c.w;
+    }
+  }
+
+  // Vertical move & collide
+  player.y += player.vy * dt;
+  player.onGround = false;
+
+  for (const c of colliders) {
+    if (rectsOverlap(player, c)) {
+      if (player.vy > 0) {
+        player.y = c.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.vy < 0) {
+        player.y = c.y + c.h;
+        player.vy = 0;
+      }
+    }
+  }
+
+  // Fell into bottomless pit? Reset to spawn
+  if (player.y > H + 40) {
+    player.x = stage.spawn.x;
+    player.y = stage.spawn.y;
+    player.vy = 0;
+    showToast('Returned to ridge!', 2.0);
+  }
+}
+
+function handleInteractions() {
+  if (!input.wasPressed('KeyE')) return;
+
+  // 1. Check Barometric Hypsometer Tubes
+  for (const t of stage.tubes) {
+    const box = { x: t.x - 18, y: t.y - 10, w: 56, h: 74 };
+    if (rectsOverlap(player, box)) {
+      if (!t.measured) {
+        t.measured = true;
+        showToast(
+          `Measured ${t.name}: ${t.elevation} m (${t.pressure} hPa, ${t.boilingPoint}°C)`,
+          4.0
+        );
+      } else {
+        showToast(`${t.name}: ${t.elevation} m (${t.pressure} hPa)`, 2.5);
+      }
+      return;
+    }
+  }
+
+  // 2. Check Mechanical Ring Puzzle Pedestal
+  const ped = stage.puzzlePedestal;
+  const pedBox = { x: ped.x - 16, y: ped.y - 12, w: ped.w + 32, h: ped.h + 24 };
+  if (rectsOverlap(player, pedBox)) {
+    if (ped.solved) {
+      showToast('Sluice ring lock already disengaged.', 2.2);
+      return;
+    }
+    const measuredCount = stage.tubes.filter((t) => t.measured).length;
+    const hint =
+      measuredCount >= 2
+        ? `Set rings to measured Δh = ${stage.targetDelta} m`
+        : `Measure both Barometric Tubes first (${measuredCount}/2)`;
+
+    ringPuzzle.open(ped.rings, ped.targetCode, hint, () => {
+      ped.solved = true;
+      stage.sluice.open = true;
+      showToast('Sluice gate opened! Terrace channel is flooding.', 4.0);
+    });
+    return;
+  }
+}
+
+function updateSluiceWater(dt) {
+  if (!stage.sluice.open) return;
+  const pool = stage.sluice.waterPool;
+  const fp = stage.sluice.floatPlatform;
+
+  if (pool.currentY > pool.targetY) {
+    pool.currentY = Math.max(pool.targetY, pool.currentY - 55 * dt);
+  }
+  if (fp.y > fp.targetY) {
+    fp.y = Math.max(fp.targetY, fp.y - 55 * dt);
+  }
+}
+
+function checkExit() {
+  if (rectsOverlap(player, stage.exit)) {
+    if (currentStageIndex + 1 < STAGES.length) {
+      gameState = 'stage_clear';
+    } else {
+      gameState = 'victory';
+    }
+  }
+}
+
+function update(dt) {
+  rain.update(dt);
+  if (toastTimer > 0) {
+    toastTimer = Math.max(0, toastTimer - dt);
+  }
+
+  if (input.wasPressed('KeyR')) {
+    loadStage(currentStageIndex);
+    return;
+  }
+
+  if (gameState === 'stage_clear') {
+    if (input.wasPressed('Enter') || input.wasPressed('Space')) {
+      loadStage(currentStageIndex + 1);
+    }
+    return;
+  }
+
+  if (gameState === 'victory') {
+    if (input.wasPressed('Enter') || input.wasPressed('Space')) {
+      loadStage(0);
+    }
+    return;
+  }
+
+  if (ringPuzzle.active) {
+    ringPuzzle.handleInput(input);
+    return;
+  }
+
+  updatePlayer(dt);
+  handleInteractions();
+  updateSluiceWater(dt);
+  checkExit();
+}
+
+function drawBackground() {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#132429');
+  grad.addColorStop(0.55, '#1b3136');
+  grad.addColorStop(1, '#0f1c1f');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Distant monsoon hillside silhouettes
+  ctx.fillStyle = '#16282c';
+  ctx.beginPath();
+  ctx.moveTo(0, 320);
+  ctx.lineTo(220, 210);
+  ctx.lineTo(480, 280);
+  ctx.lineTo(760, 175);
+  ctx.lineTo(1120, 290);
+  ctx.lineTo(1120, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawStage() {
+  // Draw vertical shafts
+  for (const s of stage.shafts) {
+    ctx.fillStyle = '#1b1612';
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.strokeStyle = '#6c543c';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(s.x, s.y, s.w, s.h);
+
+    // Ladder rungs
+    ctx.strokeStyle = '#a3825c';
+    ctx.lineWidth = 2;
+    for (let ry = s.y + 14; ry < s.y + s.h; ry += 18) {
+      ctx.beginPath();
+      ctx.moveTo(s.x + 6, ry);
+      ctx.lineTo(s.x + s.w - 6, ry);
+      ctx.stroke();
+    }
+  }
+
+  // Draw water pool
+  const pool = stage.sluice.waterPool;
+  if (pool.currentY < pool.y) {
+    ctx.fillStyle = 'rgba(56, 152, 178, 0.55)';
+    ctx.fillRect(pool.x, pool.currentY, pool.w, pool.y - pool.currentY + 20);
+    ctx.strokeStyle = 'rgba(160, 232, 248, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pool.x, pool.currentY);
+    ctx.lineTo(pool.x + pool.w, pool.currentY);
+    ctx.stroke();
+  }
+
+  // Draw platforms
+  for (const p of stage.platforms) {
+    if (p.type === 'terrace') {
+      ctx.fillStyle = '#2d4739';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#4e7a5b';
+      ctx.fillRect(p.x, p.y, p.w, 6);
+    } else if (p.type === 'stone') {
+      ctx.fillStyle = '#364347';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#53656b';
+      ctx.fillRect(p.x, p.y, p.w, 5);
+    } else {
+      ctx.fillStyle = '#2a3438';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
+  }
+
+  // Draw sluice gate
+  const sl = stage.sluice;
+  if (!sl.open) {
+    ctx.fillStyle = '#8d6e47';
+    ctx.fillRect(sl.x, sl.y, sl.w, sl.h);
+    ctx.strokeStyle = '#d4aa6a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sl.x, sl.y, sl.w, sl.h);
+  } else {
+    // Raised sluice indicator
+    ctx.fillStyle = 'rgba(141, 110, 71, 0.35)';
+    ctx.fillRect(sl.x, sl.y - 70, sl.w, 40);
+  }
+
+  // Draw bamboo float platform
+  const fp = sl.floatPlatform;
+  ctx.fillStyle = '#9c834f';
+  ctx.fillRect(fp.x, fp.y, fp.w, fp.h);
+  ctx.strokeStyle = '#d6bc7c';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(fp.x, fp.y, fp.w, fp.h);
+
+  // Draw Barometric Hypsometer Tubes
+  for (const t of stage.tubes) {
+    ctx.fillStyle = '#2b3b40';
+    ctx.fillRect(t.x, t.y, 20, 64);
+    ctx.strokeStyle = t.measured ? '#5eead4' : '#d4a34f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(t.x, t.y, 20, 64);
+
+    // Mercury/water column
+    ctx.fillStyle = t.measured ? '#2dd4bf' : '#e07a5f';
+    ctx.fillRect(t.x + 6, t.y + 14, 8, 42);
+
+    ctx.fillStyle = '#d8ecee';
+    ctx.font = '11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(t.measured ? `${t.elevation}m` : '[E] Measure', t.x + 10, t.y - 8);
+  }
+
+  // Draw Mechanical Ring Pedestal
+  const ped = stage.puzzlePedestal;
+  ctx.fillStyle = '#263438';
+  ctx.fillRect(ped.x, ped.y, ped.w, ped.h);
+  ctx.strokeStyle = ped.solved ? '#5eead4' : '#ffd166';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(ped.x, ped.y, ped.w, ped.h);
+
+  ctx.beginPath();
+  ctx.arc(ped.x + ped.w / 2, ped.y + 20, 12, 0, Math.PI * 2);
+  ctx.strokeStyle = ped.solved ? '#5eead4' : '#ffd166';
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffe599';
+  ctx.font = '11px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(ped.solved ? 'Unlocked' : '[E] Ring Lock', ped.x + ped.w / 2, ped.y - 8);
+
+  // Draw Exit Gate
+  const ex = stage.exit;
+  ctx.fillStyle = '#1b3a34';
+  ctx.fillRect(ex.x, ex.y, ex.w, ex.h);
+  ctx.strokeStyle = '#6ee7b7';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(ex.x, ex.y, ex.w, ex.h);
+  ctx.fillStyle = '#a7f3d0';
+  ctx.font = 'bold 11px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXIT', ex.x + ex.w / 2, ex.y - 8);
+}
+
+function drawPlayer() {
+  // Raincoat surveyor
+  ctx.fillStyle = '#e0a938';
+  ctx.fillRect(player.x, player.y + 10, player.w, player.h - 10);
+  // Head & hat
+  ctx.fillStyle = '#f1d2b6';
+  ctx.fillRect(player.x + 4, player.y + 2, player.w - 8, 10);
+  ctx.fillStyle = '#3b5249';
+  ctx.fillRect(player.x - 2, player.y, player.w + 4, 5);
+}
+
+function drawHUD() {
+  // Top bar
+  ctx.fillStyle = 'rgba(11, 20, 23, 0.84)';
+  ctx.fillRect(0, 0, W, 52);
+  ctx.strokeStyle = '#2b4248';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 52);
+  ctx.lineTo(W, 52);
+  ctx.stroke();
+
+  ctx.fillStyle = '#f0d89e';
+  ctx.font = 'bold 16px Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('G0632: MONSOON HYPSOMETER', 18, 22);
+
+  ctx.fillStyle = '#9ec0c7';
+  ctx.font = '13px Segoe UI, sans-serif';
+  ctx.fillText(stage.name, 18, 42);
+
+  // Elevation readings log on right
+  const t1 = stage.tubes[0];
+  const t2 = stage.tubes[1];
+  const r1 = t1.measured ? `${t1.elevation}m` : '---';
+  const r2 = t2.measured ? `${t2.elevation}m` : '---';
+  const delta =
+    t1.measured && t2.measured ? `${Math.abs(t1.elevation - t2.elevation)} m` : '---';
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#d0e6ea';
+  ctx.font = '13px monospace';
+  ctx.fillText(`Readings: ${r1} | ${r2}   Δh: ${delta}`, W - 18, 22);
+
+  ctx.fillStyle = '#7ea3aa';
+  ctx.font = '12px Segoe UI, sans-serif';
+  ctx.fillText('A/D Move • W/S Climb • Space Jump • E Measure/Ring • R Reset', W - 18, 42);
+
+  // Toast notification
+  if (toastTimer > 0 && statusToast) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(16, 30, 35, 0.9)';
+    ctx.strokeStyle = '#c89b4b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 280, 66, 560, 34, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f4e4bc';
+    ctx.font = '13px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(statusToast, W / 2, 88);
+    ctx.restore();
+  }
+}
+
+function drawOverlayScreens() {
+  if (gameState === 'stage_clear') {
+    ctx.fillStyle = 'rgba(10, 18, 22, 0.8)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = 'bold 32px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('STAGE 1 COMPLETE', W / 2, H / 2 - 20);
+    ctx.fillStyle = '#d0e6ea';
+    ctx.font = '16px Segoe UI, sans-serif';
+    ctx.fillText('Press Enter or Space to descend to Stage 2: Deep Shaft Cistern', W / 2, H / 2 + 20);
+  } else if (gameState === 'victory') {
+    ctx.fillStyle = 'rgba(10, 18, 22, 0.85)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 34px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('HYPSOMETER SURVEY COMPLETE!', W / 2, H / 2 - 24);
+    ctx.fillStyle = '#d0e6ea';
+    ctx.font = '16px Segoe UI, sans-serif';
+    ctx.fillText('Both terrace-sluice systems calibrated. Press Enter or Space to play again.', W / 2, H / 2 + 18);
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+
+  drawBackground();
+  drawStage();
+  drawPlayer();
+  rain.draw(ctx);
+  drawHUD();
+  ringPuzzle.draw(ctx, W, H);
+  drawOverlayScreens();
+
+  input.endFrame();
+  requestAnimationFrame(loop);
+}
+
+loadStage(0);
+requestAnimationFrame(loop);
