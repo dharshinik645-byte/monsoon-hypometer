@@ -95,6 +95,15 @@ function updatePlayer(dt) {
     if (rectsOverlap(player, s)) {
       touchingShaft = s;
       break;
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -126,6 +135,15 @@ function updatePlayer(dt) {
     } else {
       if (player.vx > 0) player.vx = Math.max(0, player.vx - friction * dt);
       else if (player.vx < 0) player.vx = Math.min(0, player.vx + friction * dt);
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -144,6 +162,15 @@ function updatePlayer(dt) {
     if ((input.wasPressed('Space') || input.wasPressed('KeyW') || input.wasPressed('ArrowUp')) && player.onGround) {
       player.vy = jumpForce;
       player.onGround = false;
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -159,6 +186,15 @@ function updatePlayer(dt) {
       if (player.vx > 0) player.x = c.x - player.w;
       else if (player.vx < 0) player.x = c.x + c.w;
       player.vx = 0;
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -175,6 +211,15 @@ function updatePlayer(dt) {
       } else if (player.vy < 0) {
         player.y = c.y + c.h;
         player.vy = 0;
+      }
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
@@ -217,6 +262,15 @@ function handleInteractions() {
         showToast(`${t.name}: ${t.elevation} m (${t.pressure} hPa, ${t.boilingPoint}°C)`, 2.5);
       }
       return;
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -277,6 +331,15 @@ function updateTubes(dt) {
       s.r += 4 * dt;
       s.alpha -= 0.45 * dt;
       if (s.alpha <= 0) t.steam.splice(i, 1);
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -288,6 +351,15 @@ function updateRunoffHazards(dt) {
     if (h.timer >= h.surgeAt && rectsOverlap(player, h)) {
       gameState = 'game_over';
       statusToast = 'Swept away by critical monsoon runoff overflow!';
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -311,6 +383,15 @@ function checkExit() {
       gameState = 'stage_clear';
     } else {
       gameState = 'victory';
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -423,6 +504,15 @@ function drawBackground() {
       ctx.moveTo(rx, band.y + band.h - 8);
       ctx.lineTo(rx + sway, band.y + 10);
       ctx.stroke();
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -484,6 +574,15 @@ function drawStage() {
       ctx.moveTo(s.x + 6, ry);
       ctx.lineTo(s.x + s.w - 6, ry);
       ctx.stroke();
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -508,6 +607,15 @@ function drawStage() {
         ctx.moveTo(wfX + 12, wy + 4);
         ctx.lineTo(wfX + 12, Math.min(wfBottom, wy + 12));
         ctx.stroke();
+      }
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
@@ -557,6 +665,15 @@ function drawStage() {
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.strokeStyle = '#1d2528';
       ctx.strokeRect(p.x, p.y, p.w, p.h);
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -682,6 +799,15 @@ function drawStage() {
         ctx.lineTo(h.x + h.w, h.y - 4);
         ctx.stroke();
       }
+      // Splashing water droplets at waterfall base
+      ctx.fillStyle = 'rgba(210, 246, 255, 0.75)';
+      for (let sp = 0; sp < 4; sp++) {
+        const sx = wfX + 9 + Math.sin(wt * 6 + sp * 1.7) * 14;
+        const sy = wfBottom - Math.abs(Math.cos(wt * 8 + sp * 2.1)) * 8;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -707,6 +833,22 @@ function drawPlayer() {
       : player.state === 'idle'
       ? Math.sin(player.animTime) * 1.0
       : 0;
+
+  // Subtle warm lantern glow around player
+  const pGrad = ctx.createRadialGradient(
+    cx,
+    player.y + 18,
+    4,
+    cx,
+    player.y + 18,
+    58
+  );
+  pGrad.addColorStop(0, 'rgba(255, 209, 102, 0.16)');
+  pGrad.addColorStop(1, 'rgba(255, 209, 102, 0)');
+  ctx.fillStyle = pGrad;
+  ctx.beginPath();
+  ctx.arc(cx, player.y + 18, 58, 0, Math.PI * 2);
+  ctx.fill();
 
   // Legs
   ctx.strokeStyle = '#243338';
