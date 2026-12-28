@@ -25,6 +25,8 @@ const player = {
   onGround: false,
   onShaft: false,
   facing: 1,
+  state: 'idle', // 'idle' | 'run' | 'jump' | 'fall' | 'climb'
+  animTime: 0,
 };
 
 function showToast(msg, duration = 3.2) {
@@ -72,10 +74,12 @@ function getAllColliders() {
 }
 
 function updatePlayer(dt) {
-  const speed = 210;
+  const maxSpeed = 220;
+  const accel = 1600;
+  const friction = 1800;
   const climbSpeed = 165;
   const gravity = 980;
-  const jumpForce = -410;
+  const jumpForce = -420;
 
   // Check if overlapping any vertical shaft
   let touchingShaft = null;
@@ -92,13 +96,14 @@ function updatePlayer(dt) {
   const moveDown = input.isDown('KeyS') || input.isDown('ArrowDown');
 
   if (moveLeft) {
-    player.vx = -speed;
+    player.vx = Math.max(-maxSpeed, player.vx - accel * dt);
     player.facing = -1;
   } else if (moveRight) {
-    player.vx = speed;
+    player.vx = Math.min(maxSpeed, player.vx + accel * dt);
     player.facing = 1;
   } else {
-    player.vx = 0;
+    if (player.vx > 0) player.vx = Math.max(0, player.vx - friction * dt);
+    else if (player.vx < 0) player.vx = Math.min(0, player.vx + friction * dt);
   }
 
   if (touchingShaft && (moveUp || moveDown)) {
@@ -130,6 +135,7 @@ function updatePlayer(dt) {
     if (rectsOverlap(player, c)) {
       if (player.vx > 0) player.x = c.x - player.w;
       else if (player.vx < 0) player.x = c.x + c.w;
+      player.vx = 0;
     }
   }
 
@@ -150,10 +156,26 @@ function updatePlayer(dt) {
     }
   }
 
+  // Update animation state
+  if (player.onShaft) {
+    player.state = 'climb';
+    if (Math.abs(player.vy) > 5) player.animTime += dt * 8;
+  } else if (!player.onGround) {
+    player.state = player.vy < 0 ? 'jump' : 'fall';
+    player.animTime += dt * 4;
+  } else if (Math.abs(player.vx) > 15) {
+    player.state = 'run';
+    player.animTime += dt * 10;
+  } else {
+    player.state = 'idle';
+    player.animTime += dt * 2.5;
+  }
+
   // Fell into bottomless pit? Reset to spawn
   if (player.y > H + 40) {
     player.x = stage.spawn.x;
     player.y = stage.spawn.y;
+    player.vx = 0;
     player.vy = 0;
     showToast('Returned to ridge!', 2.0);
   }
@@ -477,14 +499,51 @@ function drawStage() {
 }
 
 function drawPlayer() {
-  // Raincoat surveyor
+  ctx.save();
+  const cx = player.x + player.w / 2;
+  const bob =
+    player.state === 'run'
+      ? Math.abs(Math.sin(player.animTime)) * -2.5
+      : player.state === 'idle'
+      ? Math.sin(player.animTime) * 1.0
+      : 0;
+
+  // Legs
+  ctx.strokeStyle = '#243338';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  const legSwing =
+    player.state === 'run'
+      ? Math.sin(player.animTime) * 6
+      : player.state === 'climb'
+      ? Math.sin(player.animTime) * 4
+      : 0;
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, player.y + 28);
+  ctx.lineTo(cx - 4 - legSwing, player.y + player.h);
+  ctx.moveTo(cx + 4, player.y + 28);
+  ctx.lineTo(cx + 4 + legSwing, player.y + player.h);
+  ctx.stroke();
+
+  // Raincoat body
   ctx.fillStyle = '#e0a938';
-  ctx.fillRect(player.x, player.y + 10, player.w, player.h - 10);
-  // Head & hat
+  ctx.beginPath();
+  ctx.roundRect(player.x + 2, player.y + 11 + bob, player.w - 4, 19, 4);
+  ctx.fill();
+
+  // Head & wide-brimmed surveyor hat
   ctx.fillStyle = '#f1d2b6';
-  ctx.fillRect(player.x + 4, player.y + 2, player.w - 8, 10);
+  ctx.fillRect(player.x + 5, player.y + 2 + bob, player.w - 10, 10);
   ctx.fillStyle = '#3b5249';
-  ctx.fillRect(player.x - 2, player.y, player.w + 4, 5);
+  ctx.fillRect(player.x - 2, player.y + bob, player.w + 4, 5);
+
+  // Facing eye
+  ctx.fillStyle = '#1a2428';
+  const eyeX = player.facing > 0 ? cx + 3 : cx - 5;
+  ctx.fillRect(eyeX, player.y + 5 + bob, 2, 2);
+
+  ctx.restore();
 }
 
 function drawHUD() {
