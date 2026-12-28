@@ -9,6 +9,8 @@ class MechanicalRingPuzzle {
     this.selectedRing = 0;
     this.onSolve = null;
     this.hintText = '';
+    this.feedback = '';
+    this.feedbackColor = '#9ec0c7';
   }
 
   open(rings, targetCode, hintText, onSolve) {
@@ -19,6 +21,8 @@ class MechanicalRingPuzzle {
     this.selectedRing = 0;
     this.hintText = hintText;
     this.onSolve = onSolve;
+    this.feedback = '';
+    this.feedbackColor = '#9ec0c7';
   }
 
   close() {
@@ -41,19 +45,29 @@ class MechanicalRingPuzzle {
     }
     if (input.wasPressed('ArrowUp') || input.wasPressed('KeyW')) {
       this.values[this.selectedRing] = (this.values[this.selectedRing] + 1) % 10;
-      this.checkSolved();
+      this.feedback = '';
+      this.checkSolved(false);
     }
     if (input.wasPressed('ArrowDown') || input.wasPressed('KeyS')) {
       this.values[this.selectedRing] = (this.values[this.selectedRing] + 9) % 10;
-      this.checkSolved();
+      this.feedback = '';
+      this.checkSolved(false);
+    }
+    if (input.wasPressed('Enter') || input.wasPressed('Space')) {
+      this.checkSolved(true);
     }
   }
 
-  checkSolved() {
+  checkSolved(explicitSubmit = false) {
     const match = this.values.every((v, i) => v === this.targetCode[i]);
     if (match) {
+      this.feedback = 'CALIBRATED — SLUICE UNLOCKED!';
+      this.feedbackColor = '#6ee7b7';
       this.active = false;
       if (this.onSolve) this.onSolve();
+    } else if (explicitSubmit) {
+      this.feedback = 'Incorrect configuration — verify Δh from the boiled tubes.';
+      this.feedbackColor = '#f87171';
     }
   }
 
@@ -144,9 +158,15 @@ class MechanicalRingPuzzle {
       ctx.fillText(String(this.values[i]), bx + boxW / 2, by + 26);
     }
 
+    if (this.feedback) {
+      ctx.fillStyle = this.feedbackColor;
+      ctx.font = 'bold 13px Segoe UI, sans-serif';
+      ctx.fillText(this.feedback, cx, cy + 126);
+    }
+
     ctx.fillStyle = '#89aab0';
     ctx.font = '13px Segoe UI, sans-serif';
-    ctx.fillText('←/→ Select Ring   •   ↑/↓ Rotate Digit   •   E / Esc Close', cx, cy + 190);
+    ctx.fillText('←/→ Select Ring • ↑/↓ Rotate • Enter Test • E/Esc Close', cx, cy + 190);
     ctx.restore();
   }
 }
