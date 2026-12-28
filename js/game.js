@@ -27,6 +27,8 @@ const player = {
   facing: 1,
   state: 'idle', // 'idle' | 'run' | 'jump' | 'fall' | 'climb'
   animTime: 0,
+  dashTimer: 0,
+  dashCooldown: 0,
 };
 
 function showToast(msg, duration = 3.2) {
@@ -101,15 +103,30 @@ function updatePlayer(dt) {
   const moveUp = input.isDown('KeyW') || input.isDown('ArrowUp');
   const moveDown = input.isDown('KeyS') || input.isDown('ArrowDown');
 
-  if (moveLeft) {
-    player.vx = Math.max(-maxSpeed, player.vx - accel * dt);
-    player.facing = -1;
-  } else if (moveRight) {
-    player.vx = Math.min(maxSpeed, player.vx + accel * dt);
-    player.facing = 1;
-  } else {
-    if (player.vx > 0) player.vx = Math.max(0, player.vx - friction * dt);
-    else if (player.vx < 0) player.vx = Math.min(0, player.vx + friction * dt);
+  if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
+
+  if (
+    (input.wasPressed('ShiftLeft') || input.wasPressed('ShiftRight')) &&
+    player.dashCooldown <= 0 &&
+    !player.onShaft
+  ) {
+    player.dashTimer = 0.16;
+    player.dashCooldown = 0.85;
+    player.vx = player.facing * 520;
+  }
+
+  if (player.dashTimer <= 0) {
+    if (moveLeft) {
+      player.vx = Math.max(-maxSpeed, player.vx - accel * dt);
+      player.facing = -1;
+    } else if (moveRight) {
+      player.vx = Math.min(maxSpeed, player.vx + accel * dt);
+      player.facing = 1;
+    } else {
+      if (player.vx > 0) player.vx = Math.max(0, player.vx - friction * dt);
+      else if (player.vx < 0) player.vx = Math.min(0, player.vx + friction * dt);
+    }
   }
 
   if (touchingShaft && (moveUp || moveDown)) {
@@ -763,7 +780,7 @@ function drawHUD() {
 
   ctx.fillStyle = '#7ea3aa';
   ctx.font = '12px Segoe UI, sans-serif';
-  ctx.fillText('A/D Move • W/S Climb • Space Jump • E Measure/Ring • R Reset', W - 18, 42);
+  ctx.fillText('A/D Move • W/S Climb • Space Jump • Shift Dash • E Boil/Ring • R Reset', W - 18, 42);
 
   // Toast notification
   if (toastTimer > 0 && statusToast) {
